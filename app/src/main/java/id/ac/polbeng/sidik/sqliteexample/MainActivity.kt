@@ -8,16 +8,27 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import id.ac.polbeng.sidik.sqliteexample.databinding.ActivityMainBinding
 import android.widget.TextView
+import androidx.recyclerview.widget.LinearLayoutManager
 import android.widget.Toast
 
 class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var studentDBHelper: StudentDBHelper
+    private var listData: ArrayList<StudentModel> = arrayListOf()
+    private lateinit var studentAdapter: StudentAdapter
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
+
+        studentAdapter = StudentAdapter(listData)
+
+        initilizeRecyclerList()
+
         setContentView(binding.root)
+
         studentDBHelper = StudentDBHelper(this)
+
         binding.btnCari.setOnClickListener {
             val nama = binding.etNama.text.toString()
             if(nama.isEmpty()){
@@ -25,36 +36,28 @@ class MainActivity : AppCompatActivity() {
                     return@setOnClickListener
             }
             val students = studentDBHelper.searchStudentByName(nama)
-            binding.llData.removeAllViews()
-            students.forEach {
-                val tvUser = TextView(this)
-                tvUser.textSize = 20F
-                tvUser.text = "${it.nim} - ${it.name}(${it.age}Tahun)"
-                binding.llData.addView(tvUser)
-            }
-            binding.tvHasilPencarian.text = "Ditemukan ${students.size} mahasiswa"
-        }
-        binding.btnTambah.setOnClickListener {
-            startActivity(Intent(this@MainActivity, CreateActivity::class.java))
+            listData.clear()
+            listData.addAll(students)
+            studentAdapter.notifyDataSetChanged()
+            binding.tvHasilPencarian.text = "Ditemukan${students.size} mahasiswa"
         }
 
-        binding.btnUpdate.setOnClickListener {
-            startActivity(Intent(this@MainActivity, UpdateActivity::class.java))
+        binding.btnTambah.setOnClickListener {
+            startActivity(Intent(this@MainActivity,
+                CreateActivity::class.java))
         }
+
         binding.swipeRefresh.setOnRefreshListener {
             binding.swipeRefresh.isRefreshing = true
             loadAllData()
         }
     }
+
     private fun loadAllData(){
         val students = studentDBHelper.readStudents()
-        binding.llData.removeAllViews()
-        students.forEach {
-            val tvUser = TextView(this)
-            tvUser.textSize = 20F
-            tvUser.text = "${it.nim} - ${it.name}(${it.age} Tahun)"
-            binding.llData.addView(tvUser)
-        }
+        listData.clear()
+        listData.addAll(students)
+        studentAdapter.notifyDataSetChanged()
         binding.tvHasilPencarian.text = "Total ${students.size}mahasiswa"
         binding.swipeRefresh.isRefreshing = false
     }
@@ -69,4 +72,25 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 
+    private fun initilizeRecyclerList(){
+        binding.rvStudents.apply {
+            setHasFixedSize(true)
+            layoutManager = LinearLayoutManager(context)
+            adapter = studentAdapter
+        }
+        studentAdapter.setOnItemClickCallback(object :
+            StudentAdapter.OnItemClickCallback{
+            override fun onItemClicked(data: StudentModel) {
+                updateStudent(data)
+            }
+        })
+    }
+
+    private fun updateStudent(data: StudentModel){
+        val moveWithObjectIntent = Intent(this@MainActivity,
+            UpdateActivity::class.java)
+        moveWithObjectIntent.putExtra(UpdateActivity.EXTRA_STUDENT,
+            data)
+        startActivity(moveWithObjectIntent)
+    }
 }
